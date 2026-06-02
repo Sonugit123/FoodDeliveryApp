@@ -1,56 +1,202 @@
-# Welcome to your Expo app 👋
+# 🍔 FoodApp — React Navigation v7 Architecture Demo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A production-quality Food Delivery App UI built with **Expo SDK 55**, **React Navigation v7**, and **TypeScript**. This project is a navigation architecture exercise demonstrating senior-level mastery of every major React Navigation pattern.
 
-## Get started
+---
 
-1. Install dependencies
+## Overview
 
-   ```bash
-   npm install
-   ```
+The app is **not** about visual complexity — it is about demonstrating clean, scalable, type-safe navigation architecture in a real-world scenario. Every navigation method is implemented and commented in the source code.
 
-2. Start the app
+---
 
-   ```bash
-   npx expo start
-   ```
+## Navigation Architecture Diagram
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+NavigationContainer (linking: foodapp://)
+│
+└── RootStack (createStackNavigator)          ← Conditional auth routing
+    │
+    ├── Auth Stack (createStackNavigator)     ← unauthenticated
+    │   ├── Onboarding                        ← fade transition
+    │   └── Login                             ← fade transition
+    │
+    └── MainApp (createBottomTabNavigator)    ← authenticated
+        │
+        ├── HomeTab (createStackNavigator)    ← nested stack inside tab
+        │   ├── Home                          ← restaurant feed
+        │   ├── RestaurantDetail              ← slide-from-right transition
+        │   └── Cart                          ← modal slide-up transition
+        │         ↑ tab bar HIDDEN on these two screens
+        │
+        ├── SearchTab                         ← cross-tab navigate demo
+        ├── OrdersTab                         ← cart badge count
+        │
+        └── ProfileTab (createDrawerNavigator) ← nested drawer inside tab
+            ├── MyOrders (default)
+            ├── Settings
+            └── Help
+                + Custom drawer: avatar, email, Logout → navigation.reset()
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-### Other setup steps
+## Features Demonstrated
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Feature | Where |
+|---|---|
+| **Stack Navigation** | `AuthNavigator`, `RestaurantStackNavigator` |
+| **Bottom Tab Navigation** | `MainTabNavigator` |
+| **Drawer Navigation** | `ProfileDrawerNavigator` |
+| **Nested Navigators** | Stack inside Tab, Drawer inside Tab |
+| **Authentication Flow** | `RootNavigator` + `AuthContext` |
+| **Auth Persistence** | `AsyncStorage` via `AuthContext` |
+| **Deep Linking** | `linking.ts` — `foodapp://restaurant/:id` |
+| **Navigation Params** | `RestaurantDetailScreen` receives `restaurantId`, `restaurantName`, `price` |
+| **Custom Headers** | `<Header />` component used in Detail & Cart screens |
+| **Hide Tab Bar** | `getFocusedRouteNameFromRoute()` in `MainTabNavigator` |
+| **Screen Transitions** | Slide-right (Detail), Modal (Cart), Fade (Auth) |
+| **`navigation.navigate()`** | `HomeScreen`, `OnboardingScreen`, `SearchScreen` |
+| **`navigation.goBack()`** | `RestaurantDetailScreen`, `CartScreen` |
+| **`navigation.replace()`** | `LoginScreen` (after successful login) |
+| **`navigation.reset()`** | `CustomDrawerContent` (after logout) |
+| **`navigation.openDrawer()`** | `MyOrdersScreen`, `SettingsScreen`, `HelpScreen` |
+| **Cross-tab navigation** | `SearchScreen` → `HomeTab/RestaurantDetail` |
+| **Cart badge count** | `CartContext.badgeCount` → `tabBarBadge` |
+| **TypeScript types** | All param lists in `src/types/navigation.ts` |
 
-## Learn more
+---
 
-To learn more about developing your project with Expo, look at the following resources:
+## Programmatic Navigation — Quick Reference
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```typescript
+// 1. navigate() — push a screen onto the stack
+navigation.navigate('RestaurantDetail', {
+  restaurantId: '1',
+  restaurantName: 'Burger King',
+  price: 299,
+});
 
-## Join the community
+// 2. goBack() — pop current screen, return to previous
+navigation.goBack();
 
-Join our community of developers creating universal apps.
+// 3. replace() — swap current screen (no back history)
+// Used after login so the user cannot press back into Login
+rootNavigation.replace('MainApp');
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+// 4. reset() — wipe navigation history entirely
+// Used after logout so the user cannot press back into the app
+rootNavigation.reset({ index: 0, routes: [{ name: 'Auth' }] });
+
+// 5. Cross-tab navigation from SearchTab → HomeTab stack
+navigation.navigate('HomeTab', {
+  screen: 'RestaurantDetail',
+  params: { restaurantId: '2', restaurantName: 'Pizza Hut', price: 499 },
+});
+
+// 6. Open Drawer programmatically
+navigation.openDrawer();
+```
+
+---
+
+## Deep Linking
+
+**URL Scheme:** `foodapp://`
+
+| URL | Opens |
+|---|---|
+| `foodapp://restaurant/1` | Burger King detail screen |
+| `foodapp://restaurant/2` | Pizza Hut detail screen |
+| `foodapp://search` | Search tab |
+| `foodapp://orders` | Orders tab |
+| `foodapp://login` | Login screen |
+
+**Test on iOS Simulator:**
+```bash
+xcrun simctl openurl booted "foodapp://restaurant/1"
+```
+
+**Test on Android Emulator:**
+```bash
+adb shell am start -W -a android.intent.action.VIEW -d "foodapp://restaurant/1"
+```
+
+---
+
+## How to Run
+
+```bash
+# Install dependencies
+npm install
+
+# Start Expo dev server
+npx expo start
+
+# Run on iOS
+npm run ios
+
+# Run on Android
+npm run android
+```
+
+---
+
+## Dependencies Installed
+
+| Package | Purpose |
+|---|---|
+| `@react-navigation/native` | Core navigation library |
+| `@react-navigation/stack` | Stack Navigator + transition presets |
+| `@react-navigation/bottom-tabs` | Bottom Tab Navigator |
+| `@react-navigation/drawer` | Drawer Navigator |
+| `@react-native-async-storage/async-storage` | Auth token persistence |
+| `react-native-gesture-handler` | Required for Drawer & Stack gestures |
+| `react-native-screens` | Native screen optimization |
+| `react-native-safe-area-context` | Safe area insets |
+| `@expo/vector-icons` | Ionicons for tab bar & UI icons |
+
+---
+
+## Project Structure
+
+```
+src/
+├── navigation/
+│   ├── RootNavigator.tsx          ← Conditional Auth/App routing
+│   ├── AuthNavigator.tsx          ← Onboarding + Login stack
+│   ├── MainTabNavigator.tsx       ← Bottom tabs + badge + tab hiding
+│   ├── RestaurantStackNavigator.tsx ← Home stack + custom transitions
+│   ├── ProfileDrawerNavigator.tsx ← Drawer nested inside Profile tab
+│   └── linking.ts                 ← Deep link config (foodapp://)
+│
+├── screens/
+│   ├── onboarding/OnboardingScreen.tsx
+│   ├── auth/LoginScreen.tsx
+│   ├── home/HomeScreen.tsx
+│   ├── restaurant/RestaurantDetailScreen.tsx
+│   ├── cart/CartScreen.tsx
+│   ├── search/SearchScreen.tsx
+│   ├── orders/OrdersScreen.tsx
+│   ├── profile/
+│   │   ├── MyOrdersScreen.tsx
+│   │   ├── SettingsScreen.tsx
+│   │   └── HelpScreen.tsx
+│   └── drawer/CustomDrawerContent.tsx
+│
+├── components/
+│   ├── Button.tsx                 ← Primary / Secondary / Outline variants
+│   ├── Header.tsx                 ← Custom header with back button
+│   └── RestaurantCard.tsx         ← Feed card with rating, tags, price
+│
+├── context/
+│   ├── AuthContext.tsx            ← Login / Logout / AsyncStorage
+│   └── CartContext.tsx            ← Cart items / badge count
+│
+├── constants/
+│   ├── theme.ts                   ← Colors, spacing, shadows, typography
+│   └── mockData.ts                ← Restaurants, menus, orders
+│
+└── types/
+    └── navigation.ts              ← All param list types (no `any`)
+```
